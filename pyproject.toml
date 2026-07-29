@@ -1,0 +1,11 @@
+[project]
+name = "wadder"
+version = "0.1.0"
+description = "Whitelist Adder for Server53"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.140.7",
+    "mcrcon>=0.7.0",
+    "uvicorn>=0.51.0",
+]

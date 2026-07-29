@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Server53: WAdder</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geom:ital,wght@0,300..900;1,300..900&family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&display=swap" rel="stylesheet">
+
+  <style>
+    html, body, footer {
+      box-sizing: border-box;
+      padding: 0;
+      margin: 0;
+    }
+
+    body {
+      font-family: "Geom", sans-serif;
+      font-optical-sizing: auto;
+      font-weight: 200;
+      font-style: normal;
+      font-size: 16px;
+    }
+
+    h1, h2 {
+      margin: 0;
+      padding: 0;
+    }
+
+    h1 {
+      font-weight: 100;
+      font-size: 6em;
+    }
+
+    h2 {
+      font-size: 1.75em;
+      font-weight: 100;
+    }
+
+    @media only screen and (max-width: 499px) {
+      h1 { font-size: 4em; }
+      h2 { font-size: 1.17em;}
+    }
+
+    .w {
+      font-weight: 900;
+    }
+
+    header {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      width: fit-content;
+    }
+
+    header hr {
+      margin-top: 0;
+      height: 2px;
+      background-color: gray;
+      border: none;
+      border-radius: 1px;
+    }
+
+    main {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 32px;
+      padding-top: 20vh;
+    }
+
+    .form {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    input {
+      font-size: 1em;
+      font-family: "JetBrains Mono", monospace;
+      font-optical-sizing: auto;
+      font-weight: normal;
+      font-style: normal;
+      padding: 4px 8px 4px 8px;
+    }
+
+    button {
+      font-family: "Geom", sans-serif;
+      font-optical-sizing: auto;
+      font-weight: 400;
+      font-style: normal;
+      font-size: 1em;
+      padding: 4px;
+    }
+    
+    footer {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      position: absolute;
+      bottom: 2.5em;
+      width: 100%;
+    }
+
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+
+<body>
+  <main>
+    <header>
+      <h1><span class="w">W</span>Adder</h1>
+      <hr style="width: 100%;">
+      <h2>Whitelist Adder for Server53</h2>
+    </header>
+    <div class="form">
+      <input id="input-password" type="password" placeholder="password">
+      <input id="input-username" type="text" placeholder="username">
+      <button id="button-add-to-w">Add to <span class="w">W</span> (& reload)</button>
+      <button id="button-reload-w">Reload <span class="w">W</span></button>
+    </div>
+    <div id="loading" class="hidden"></div>
+    <div id="response" class="hidden"></div>
+  </main>
+  <footer>
+    <a id="not-admin" href="https://www.youtube.com/watch?v=dQw4w9WgXcQ">Not an admin of Server53?</a>
+  </footer>
+</body>
+
+<script defer>
+  const buttonAddToW = document.getElementById("button-add-to-w");
+  const buttonReloadW = document.getElementById("button-reload-w");
+  const inputPassword = document.getElementById("input-password");
+  const inputUsername = document.getElementById("input-username");
+
+  buttonAddToW.addEventListener("click", async (event) => {
+    hideElement("response");
+    showElement("loading");
+
+    response = await fetch("/api/add-to-whitelist", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        password: inputPassword.value,
+        username: inputUsername.value
+      })
+    });
+
+    payload = await response.json();
+    detail = payload.detail ? payload.detail : "nothing";
+    responseUpdateData(response.status, detail);
+
+    hideElement("loading");
+    showElement("response");
+  });
+
+  buttonReloadW.addEventListener("click", async (event) => {
+    hideElement("response");
+    showElement("loading");
+
+    response = await fetch("/api/reload-whitelist", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        password: inputPassword.value
+      })
+    });
+
+    payload = await response.json();
+    detail = payload.detail ? payload.detail : "nothing";
+    responseUpdateData(response.status, detail);
+
+    hideElement("loading");
+    showElement("response");
+  })
+
+  const notAdmin = document.getElementById("not-admin");
+  notAdmin.addEventListener("click", (event) => {
+    alert("👉 THEN GET THE FUCK OUT OF HERE 🗣️🔥");
+  });
+
+  function showElement(elementId) {
+    const element = document.getElementById(elementId);
+    if (element.classList.contains("hidden")) {
+      element.classList.remove("hidden");
+    }
+  }
+
+  function hideElement(elementId) {
+    const element = document.getElementById(elementId);
+    if (!element.classList.contains("hidden")) {
+      element.classList.add("hidden");
+    }
+  }
+  
+  function responseUpdateData(status, detail) {
+    const responseElement = document.getElementById("response");
+    responseElement.textContent = `${status}: ${detail}`
+  }
+
+  setInterval(()=>{
+    const loadingElement = document.getElementById("loading");
+    if (loadingElement.textContent.length < 3) {
+      loadingElement.textContent += ".";
+    } else {
+      loadingElement.textContent = "";
+    }
+  }, 200)
+
+</script>
+
+</html>
