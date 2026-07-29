@@ -9,6 +9,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Geom:ital,wght@0,300..900;1,300..900&family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&display=swap" rel="stylesheet">
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+
   <style>
     html, body, footer {
       box-sizing: border-box;
@@ -149,7 +151,7 @@
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        password: inputPassword.value,
+        password_hash: hashPasswordMD5(inputPassword.value),
         username: inputUsername.value
       })
     });
@@ -172,7 +174,7 @@
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        password: inputPassword.value
+        password_hash: hashPasswordMD5(inputPassword.value)
       })
     });
 
@@ -206,6 +208,10 @@
   function responseUpdateData(status, detail) {
     const responseElement = document.getElementById("response");
     responseElement.textContent = `${status}: ${detail}`
+  }
+
+  function hashPasswordMD5(password) {
+    return CryptoJS.MD5(password).toString();
   }
 
   setInterval(()=>{

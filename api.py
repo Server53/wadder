@@ -4,6 +4,7 @@ from pydantic import BaseModel
 
 import utils
 import whitelist
+from utils import RateLimiter
 
 # 429 - too many requests
 
@@ -12,11 +13,11 @@ router = APIRouter(prefix="/api")
 
 class AddToWhitelistData(BaseModel):
     username: str
-    password: str
+    password_hash: str
 
 
 class ReloadWhitelistData(BaseModel):
-    password: str
+    password_hash: str
 
 
 @router.get("/")
@@ -26,7 +27,10 @@ async def get_api():
 
 @router.post("/add-to-whitelist")
 async def POST_add_to_whitelist(request: Request, payload: AddToWhitelistData):
-    if not utils.valid_password(payload.password):
+    if RateLimiter.too_many_requests(request):
+        raise HTTPException(429, "Too many requests. Please wait 1 second.")
+
+    if not utils.valid_password(payload.password_hash):
         raise HTTPException(403, "Invalid password")
 
     if not whitelist.exists():
@@ -49,7 +53,10 @@ async def POST_add_to_whitelist(request: Request, payload: AddToWhitelistData):
 
 @router.post("/reload-whitelist")
 async def POST_reload_whitelist(request: Request, payload: ReloadWhitelistData):
-    if not utils.valid_password(payload.password):
+    if RateLimiter.too_many_requests(request):
+        raise HTTPException(429, "Too many requests. Please wait 1 second.")
+
+    if not utils.valid_password(payload.password_hash):
         raise HTTPException(403, "Invalid password")
 
     err = whitelist.reload()
