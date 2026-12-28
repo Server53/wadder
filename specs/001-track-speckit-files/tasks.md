@@ -63,8 +63,8 @@ description: "Task list for Версионирование артефактов 
 
 ### Implementation for User Story 2
 
-- [ ] T005 [P] [US2] Проверить исключение секретов: `echo 'WADDER_MCRCON_PASSWORD=dummy' > .env`, убедиться что `git status --porcelain` его не показывает и `git check-ignore -v .env` матчит правило категории Secrets and credentials корневого `.gitignore` (сценарий V-2 `quickstart.md`, FR-003; `PathClass` secret в `data-model.md`); удалить `.env` после проверки
-- [ ] T006 [P] [US2] Проверить машинно-локальное состояние и целостность вложенного файла: `git check-ignore -v .specify/feature.json` матчит правило `.specify/.gitignore` (FR-006); `git diff -- .specify/.gitignore` пуст (P-4 контракта, инвариант V-5 `data-model.md`); `git ls-files | git check-ignore --stdin` → пустой вывод, exit 1 (сценарий V-2 `quickstart.md`, SC-002; `PathClass` machine-local в `data-model.md`)
+- [X] T005 [P] [US2] Проверить исключение секретов: `echo 'WADDER_MCRCON_PASSWORD=dummy' > .env`, убедиться что `git status --porcelain` его не показывает и `git check-ignore -v .env` матчит правило категории Secrets and credentials корневого `.gitignore` (сценарий V-2 `quickstart.md`, FR-003; `PathClass` secret в `data-model.md`); удалить `.env` после проверки
+- [X] T006 [P] [US2] Проверить машинно-локальное состояние и целостность вложенного файла: `git check-ignore -v .specify/feature.json` матчит правило `.specify/.gitignore` (FR-006); `git diff -- .specify/.gitignore` пуст (P-4 контракта, инвариант V-5 `data-model.md`); `git ls-files | git check-ignore --stdin` → пустой вывод, exit 1 (сценарий V-2 `quickstart.md`, SC-002; `PathClass` machine-local в `data-model.md`)
 
 **Checkpoint**: US2 — ноль секретов и машинно-локального состояния среди отслеживаемых файлов
 
@@ -78,8 +78,8 @@ description: "Task list for Версионирование артефактов 
 
 ### Implementation for User Story 3
 
-- [ ] T007 [P] [US3] Проверить рантайм-данные: `echo '{"whitelist":[]}' > whitelist.json`, убедиться что `git status --porcelain` его не показывает и `git check-ignore -v whitelist.json` матчит правило категории Application runtime data (сценарий V-3 `quickstart.md`, FR-004; `PathClass` runtime-artifact в `data-model.md`); удалить `whitelist.json` после проверки
-- [ ] T008 [P] [US3] Сличить множество паттернов `.gitignore` с базовым снимком T001: все исходные паттерны присутствуют (инвариант V-4 `data-model.md`, P-3 контракта), новое — только `whitelist.json`; при потере паттерна — восстановить через правку `.gitignore`
+- [X] T007 [P] [US3] Проверить рантайм-данные: `echo '{"whitelist":[]}' > whitelist.json`, убедиться что `git status --porcelain` его не показывает и `git check-ignore -v whitelist.json` матчит правило категории Application runtime data (сценарий V-3 `quickstart.md`, FR-004; `PathClass` runtime-artifact в `data-model.md`); удалить `whitelist.json` после проверки
+- [X] T008 [P] [US3] Сличить множество паттернов `.gitignore` с базовым снимком T001: все исходные паттерны присутствуют (инвариант V-4 `data-model.md`, P-3 контракта), новое — только `whitelist.json`; при потере паттерна — восстановить через правку `.gitignore`
 
 **Checkpoint**: US3 — рабочее дерево чистое; все три story функциональны
 
@@ -89,7 +89,7 @@ description: "Task list for Версионирование артефактов 
 
 **Purpose**: сквозная верификация всех критериев успеха
 
-- [ ] T009 Прогнать полный набор проверок `specs/001-track-speckit-files/quickstart.md` (V-1…V-6) на репозитории после T004: fresh clone (`git clone . /tmp/wadder-validate`, затем V-1), секреты (V-2), чистое дерево (V-3), ручное ревью организации файла по чек-листу V-4 (SC-004: уникальные категории, `grep -c '^\s*!' .gitignore` → 0, дубликатов нет), штатный коммит новой фичи (V-5, затем `git reset` и удаление `specs/002-example/`), governance-пути (V-6); убрать все временные артефакты проверок (`.env`, `whitelist.json`, `/tmp/wadder-validate`)
+- [X] T009 Прогнать полный набор проверок `specs/001-track-speckit-files/quickstart.md` (V-1…V-6) на репозитории после T004: fresh clone (`git clone . /tmp/wadder-validate`, затем V-1), секреты (V-2), чистое дерево (V-3), ручное ревью организации файла по чек-листу V-4 (SC-004: уникальные категории, `grep -c '^\s*!' .gitignore` → 0, дубликатов нет), штатный коммит новой фичи (V-5, затем `git reset` и удаление `specs/002-example/`), governance-пути (V-6); убрать все временные артефакты проверок (`.env`, `whitelist.json`, `/tmp/wadder-validate`)
 
 ---
 
