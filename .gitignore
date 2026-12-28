@@ -1,11 +1,18 @@
-# Python-generated files
+# Python runtime artifacts
 __pycache__/
 *.py[oc]
+
+# Virtual environments
+.venv
+
+# Secrets and credentials
+.env
+
+# Build and distribution artifacts
 build/
 dist/
 wheels/
 *.egg-info
 
-# Virtual environments
-.venv
-.env
+# Application runtime data
+whitelist.json
