@@ -7,4 +7,8 @@ services:
     ports:
       - "8080:8080"
     volumes:
-      - /Users/upco/Desktop/server-test/whitelist.json:/app/whitelist.json
+      - type: bind
+        source: ${WADDER_WHITELIST_DIR}
+        target: /data
+        bind:
+          selinux: z

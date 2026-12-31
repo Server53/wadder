@@ -1,11 +1,10 @@
 FROM ghcr.io/astral-sh/uv:python3.13-alpine
 
-COPY ./uv.lock ./pyproject.toml /app/
-
 WORKDIR /app
 
+COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-install-project --no-dev
 
-COPY . /app/
+COPY . .
 
-CMD ["uv", "run", "main.py"]
+CMD ["/app/.venv/bin/python", "main.py"]
