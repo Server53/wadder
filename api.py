@@ -25,42 +25,42 @@ async def get_api():
     return "hello"
 
 
-@router.post("/add-to-whitelist")
-async def POST_add_to_whitelist(request: Request, payload: AddToWhitelistData):
+def __authorize_request(request: Request, password_hash: str) -> None:
+    # Общие для обоих эндпоинтов шаги: rate limit → авторизация (research R8).
     if RateLimiter.too_many_requests(request):
         raise HTTPException(429, "Too many requests. Please wait 1 second.")
 
-    if not utils.valid_password(payload.password_hash):
+    if not utils.valid_password(password_hash):
         raise HTTPException(403, "Invalid password")
 
-    if not whitelist.exists():
-        raise HTTPException(500, "whitelist file not found")
 
-    if whitelist.contains(payload.username):
-        raise HTTPException(302, "User already whitelisted")
+@router.post("/add-to-whitelist")
+async def POST_add_to_whitelist(request: Request, payload: AddToWhitelistData):
+    __authorize_request(request, payload.password_hash)
 
+    # Порядок: валидация никнейма → состояние файла → запись (whitelist.add).
     try:
         uuid_ = whitelist.add(payload.username)
-    except Exception as e:   # noqa BLE001
-        raise HTTPException(500, str(e))
+    except whitelist.UsernameError:
+        raise HTTPException(400, "Invalid username")
+    except whitelist.WhitelistUnavailable:
+        raise HTTPException(500, "Whitelist file unavailable")
 
-    err = whitelist.reload()
-    if err is not None:
-        raise HTTPException(500, str(err))
+    try:
+        whitelist.reload()
+    except whitelist.ReloadError:
+        raise HTTPException(500, "Whitelist file updated, but server reload failed")
 
     return {"detail": f"Added with UUID: \"{uuid_}\""}
 
 
 @router.post("/reload-whitelist")
 async def POST_reload_whitelist(request: Request, payload: ReloadWhitelistData):
-    if RateLimiter.too_many_requests(request):
-        raise HTTPException(429, "Too many requests. Please wait 1 second.")
+    __authorize_request(request, payload.password_hash)
 
-    if not utils.valid_password(payload.password_hash):
-        raise HTTPException(403, "Invalid password")
-
-    err = whitelist.reload()
-    if err is not None:
-        raise HTTPException(500, str(err))
+    try:
+        whitelist.reload()
+    except whitelist.ReloadError:
+        raise HTTPException(500, "Server reload failed")
 
     return {"detail": "Whitelist reloaded"}

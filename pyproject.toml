@@ -9,3 +9,9 @@ dependencies = [
     "mcrcon>=0.7.0",
     "uvicorn>=0.51.0",
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "httpx>=0.27",
+]

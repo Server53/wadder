@@ -1,11 +1,27 @@
-import os
 import hashlib
 import json
+import os
+import re
+import tempfile
 import uuid
 
 import mcrcon
 
 from environment import WHITELIST_PATH, MCRCON_HOST, MCRCON_PORT, MCRCON_PASSWORD
+
+USERNAME_PATTERN = re.compile(r"[A-Za-z0-9_]{1,16}")
+
+
+class UsernameError(Exception):
+    """Никнейм не соответствует ^[A-Za-z0-9_]{1,16}$ (data-model.md::Username)."""
+
+
+class WhitelistUnavailable(Exception):
+    """Файл отсутствует / нечитаем / повреждён; запись не выполняется (research R7)."""
+
+
+class ReloadError(Exception):
+    """Отказ RCON; текст исходного исключения наружу не передаётся (research R2)."""
 
 
 def __offline_uuid(username: str) -> str:
@@ -18,18 +34,46 @@ def __offline_uuid(username: str) -> str:
     return str(uuid.UUID(bytes=bytes(md5)))
 
 
+def __validate_username(username: str) -> None:
+    if not USERNAME_PATTERN.fullmatch(username):
+        raise UsernameError()
+
+
 def __read() -> list[dict]:
     if not os.path.exists(WHITELIST_PATH):
-        raise FileNotFoundError(WHITELIST_PATH)
-    with open(WHITELIST_PATH, 'r') as file:
-        return json.load(file)
+        raise WhitelistUnavailable()
+    try:
+        with open(WHITELIST_PATH, 'r') as file:
+            data = json.load(file)
+    except (OSError, ValueError) as e:
+        raise WhitelistUnavailable() from e
+    if not isinstance(data, list) or not all(
+        isinstance(entry, dict)
+        and isinstance(entry.get('name'), str)
+        and isinstance(entry.get('uuid'), str)
+        for entry in data
+    ):
+        raise WhitelistUnavailable()
+    return data
 
 
 def __write(whitelist: list[dict]):
-    if not os.path.exists(WHITELIST_PATH):
-        raise FileNotFoundError(WHITELIST_PATH)
-    with open(WHITELIST_PATH, 'w') as file:
-        return json.dump(whitelist, file)
+    # Атомарная запись: temp-файл в том же каталоге → fsync → os.replace → chmod 0600 (R4).
+    directory = os.path.dirname(WHITELIST_PATH) or "."
+    fd, temp_path = tempfile.mkstemp(dir=directory, prefix=".whitelist-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, 'w') as file:
+            json.dump(whitelist, file)
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(temp_path, WHITELIST_PATH)
+        os.chmod(WHITELIST_PATH, 0o600)
+    except OSError:
+        try:
+            os.remove(temp_path)
+        except OSError:
+            pass
+        raise WhitelistUnavailable()
 
 
 def exists() -> bool:
@@ -38,16 +82,14 @@ def exists() -> bool:
 
 def contains(username: str) -> bool:
     whitelist = __read()
-    uuid_ = __offline_uuid(username)
+    lowered = username.lower()
     for entry in whitelist:
-        if (entry['name'] == username
-            and entry['uuid'] == uuid_
-        ):
+        if entry['name'].lower() == lowered:
             return True
     return False
 
 
-def reload() -> Exception | None:
+def reload():
     try:
         with mcrcon.MCRcon(
             host=MCRCON_HOST,
@@ -55,16 +97,18 @@ def reload() -> Exception | None:
             password=MCRCON_PASSWORD
         ) as mcr:
             mcr.command("whitelist reload")
-        return None
     except Exception as e:  # noqa BLE001
-        return e
+        raise ReloadError() from e
 
 
 def add(username: str):
+    __validate_username(username)
     whitelist = __read()
     uuid_ = __offline_uuid(username)
+    lowered = username.lower()
     for entry in whitelist:
-        if entry['name'] == username:
+        if entry['name'].lower() == lowered:
+            entry['name'] = username
             entry['uuid'] = uuid_
             break
     else:

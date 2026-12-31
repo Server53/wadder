@@ -27,9 +27,10 @@ UUID differs from the offline UUID cannot log in, so any change to identity reso
 introduce a regression here.
 
 - UUID MUST be derived exactly as Mojang derives it for offline servers: MD5 over the literal
-  string `OfflinePlayer:<Username>`, then the three version/variant nibbles applied to produce a
-  canonical v4-shaped UUID. This algorithm is fixed by protocol, not a design choice, and MUST
-  NOT be swapped for another hashing scheme "for modernness".
+  string `OfflinePlayer:<Username>`, then the three version/variant nibbles applied to produce
+  the protocol's offline UUID in its v3 shape — the same value Java's `UUID.nameUUIDFromBytes`
+  returns. This algorithm is fixed by protocol, not a design choice, and MUST NOT be swapped
+  for another hashing scheme "for modernness".
 - Username comparison MUST be case-insensitive and MUST ignore whitespace and colour codes,
   because Mojang resolves nicknames case-insensitively and an entry stored in another case is
   invisible to a case-sensitive lookup.
@@ -154,4 +155,4 @@ resolved before implementation continues.
 - Unresolved placeholders MUST be listed as TODO items and reported rather than silently filled
   with plausible values.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-28 | **Last Amended**: 2026-12-28
+**Version**: 1.0.1 | **Ratified**: 2026-12-28 | **Last Amended**: 2026-12-31

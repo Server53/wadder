@@ -145,46 +145,76 @@
   buttonAddToW.addEventListener("click", async (event) => {
     hideElement("response");
     showElement("loading");
+    buttonAddToW.disabled = true;
+    buttonReloadW.disabled = true;
 
-    response = await fetch("/api/add-to-whitelist", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        password_hash: hashPasswordMD5(inputPassword.value),
-        username: inputUsername.value
-      })
-    });
+    try {
+      const response = await fetch("/api/add-to-whitelist", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          password_hash: hashPasswordMD5(inputPassword.value),
+          username: inputUsername.value
+        })
+      });
 
-    payload = await response.json();
-    detail = payload.detail ? payload.detail : "nothing";
-    responseUpdateData(response.status, detail);
-
-    hideElement("loading");
-    showElement("response");
+      let detail = "nothing";
+      try {
+        const payload = await response.json();
+        if (payload.detail) {
+          detail = payload.detail;
+        }
+      } catch (parseError) {
+        detail = "Invalid server response";
+      }
+      responseUpdateData(response.status, detail);
+    } catch (networkError) {
+      responseUpdateData("Network error", "Request failed");
+    } finally {
+      hideElement("loading");
+      showElement("response");
+      buttonAddToW.disabled = false;
+      buttonReloadW.disabled = false;
+    }
   });
 
   buttonReloadW.addEventListener("click", async (event) => {
     hideElement("response");
     showElement("loading");
+    buttonAddToW.disabled = true;
+    buttonReloadW.disabled = true;
 
-    response = await fetch("/api/reload-whitelist", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        password_hash: hashPasswordMD5(inputPassword.value)
-      })
-    });
+    try {
+      const response = await fetch("/api/reload-whitelist", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          password_hash: hashPasswordMD5(inputPassword.value)
+        })
+      });
 
-    payload = await response.json();
-    detail = payload.detail ? payload.detail : "nothing";
-    responseUpdateData(response.status, detail);
-
-    hideElement("loading");
-    showElement("response");
+      let detail = "nothing";
+      try {
+        const payload = await response.json();
+        if (payload.detail) {
+          detail = payload.detail;
+        }
+      } catch (parseError) {
+        detail = "Invalid server response";
+      }
+      responseUpdateData(response.status, detail);
+    } catch (networkError) {
+      responseUpdateData("Network error", "Request failed");
+    } finally {
+      hideElement("loading");
+      showElement("response");
+      buttonAddToW.disabled = false;
+      buttonReloadW.disabled = false;
+    }
   })
 
   const notAdmin = document.getElementById("not-admin");
