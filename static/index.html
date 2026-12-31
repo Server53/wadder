@@ -13,8 +13,11 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
 
   <style>
-    html, body, footer {
+    * {
       box-sizing: border-box;
+    }
+
+    body, footer {
       padding: 0;
       margin: 0;
     }
@@ -25,6 +28,9 @@
       font-weight: 200;
       font-style: normal;
       font-size: 16px;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
     }
 
     h1, h2 {
@@ -43,8 +49,31 @@
     }
 
     @media only screen and (max-width: 499px) {
-      h1 { font-size: 4em; }
-      h2 { font-size: 1.17em;}
+      h1 { font-size: 2.5em; }
+      h2 { font-size: 1.17em; }
+      main {
+        padding-top: 24px;
+        padding-left: 12px;
+        padding-right: 12px;
+        width: 100%;
+        max-width: 100%;
+        gap: 20px;
+      }
+      header {
+        max-width: 100%;
+      }
+      .form {
+        width: 100%;
+        max-width: 100%;
+      }
+      .form input, .form button {
+        width: 100%;
+        min-height: 44px;
+      }
+      #whitelist-view {
+        width: 100%;
+        max-width: 100%;
+      }
     }
 
     .w {
@@ -69,11 +98,13 @@
 
     main {
       display: flex;
+      flex: 1;
       flex-direction: column;
       justify-content: center;
       align-items: center;
       gap: 32px;
       padding-top: 20vh;
+      padding-bottom: 32px;
     }
 
     .form {
@@ -104,9 +135,43 @@
       display: flex;
       justify-content: center;
       align-items: center;
-      position: absolute;
-      bottom: 2.5em;
       width: 100%;
+      padding: 16px;
+      text-align: center;
+    }
+
+    footer a {
+      overflow-wrap: anywhere;
+    }
+
+    .table-wrapper {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+    }
+
+    table {
+      border-collapse: collapse;
+    }
+
+    th, td {
+      padding: 6px 10px;
+      text-align: left;
+      overflow-wrap: anywhere;
+    }
+
+    td button {
+      white-space: nowrap;
+    }
+
+    .copy-error {
+      display: block;
+      margin-top: 4px;
+    }
+
+    .copy-fallback {
+      display: block;
+      margin-top: 4px;
     }
 
     .hidden {
@@ -133,7 +198,14 @@
     <div id="response" class="hidden"></div>
     <div id="whitelist-view" class="hidden">
       <div id="whitelist-status"></div>
-      <ul id="whitelist-list"></ul>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr><th>Игрок</th><th>UUID</th><th>Действие</th></tr>
+          </thead>
+          <tbody id="whitelist-list"></tbody>
+        </table>
+      </div>
     </div>
   </main>
   <footer>
@@ -248,18 +320,26 @@
         const entries = payload.whitelist || [];
         list.textContent = "";
         for (const entry of entries) {
-          const li = document.createElement("li");
-          const label = document.createElement("span");
-          label.textContent = `${entry.name} — ${entry.uuid}`;
+          const tr = document.createElement("tr");
+          const nameTd = document.createElement("td");
+          nameTd.textContent = entry.name;
+          const uuidTd = document.createElement("td");
+          const copyButton = document.createElement("button");
+          copyButton.type = "button";
+          copyButton.textContent = "Скопировать UUID";
+          copyButton.addEventListener("click", () => copyUuid(entry, copyButton, uuidTd));
+          uuidTd.appendChild(copyButton);
+          const actionTd = document.createElement("td");
           const button = document.createElement("button");
           button.type = "button";
           button.textContent = "Удалить";
           button.dataset.username = entry.name;
-          button.addEventListener("click", () => removeFromWhitelist(entry.name, li));
-          li.appendChild(label);
-          li.appendChild(document.createTextNode(" "));
-          li.appendChild(button);
-          list.appendChild(li);
+          button.addEventListener("click", () => removeFromWhitelist(entry.name, tr));
+          actionTd.appendChild(button);
+          tr.appendChild(nameTd);
+          tr.appendChild(uuidTd);
+          tr.appendChild(actionTd);
+          list.appendChild(tr);
         }
         status.textContent = entries.length === 0 ? "Список пуст" : "";
       } else if (response.status === 429) {
@@ -278,7 +358,42 @@
     }
   }
 
-  async function removeFromWhitelist(username, li) {
+  async function copyUuid(entry, button, cell) {
+    const clearFallback = () => {
+      cell.querySelectorAll(".copy-error, .copy-fallback").forEach((el) => el.remove());
+    };
+    try {
+      if (!navigator.clipboard || !navigator.clipboard.writeText) {
+        throw new Error("Clipboard API unavailable");
+      }
+      await navigator.clipboard.writeText(entry.uuid);
+      clearFallback();
+      clearTimeout(button.copyResetTimer);
+      button.textContent = "Скопировано";
+      button.copyResetTimer = setTimeout(() => {
+        button.textContent = "Скопировать UUID";
+      }, 1800);
+    } catch (copyError) {
+      clearTimeout(button.copyResetTimer);
+      button.textContent = "Скопировать UUID";
+      clearFallback();
+      const message = document.createElement("span");
+      message.className = "copy-error";
+      message.textContent = "Не удалось скопировать UUID автоматически. Выделите и скопируйте вручную:";
+      const fallback = document.createElement("input");
+      fallback.type = "text";
+      fallback.className = "copy-fallback";
+      fallback.setAttribute("readonly", "");
+      fallback.value = entry.uuid;
+      fallback.addEventListener("click", () => fallback.select());
+      fallback.addEventListener("focus", () => fallback.select());
+      cell.appendChild(message);
+      cell.appendChild(fallback);
+      fallback.focus();
+    }
+  }
+
+  async function removeFromWhitelist(username, tr) {
     if (!confirm(`Удалить игрока ${username} из whitelist?`)) {
       return;
     }
@@ -291,7 +406,7 @@
     showElement("loading");
 
     const removeRow = () => {
-      li.remove();
+      tr.remove();
       if (list.children.length === 0) {
         status.textContent = "Список пуст";
       }
