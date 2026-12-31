@@ -143,3 +143,167 @@ def test_second_request_within_window_returns_429(client, whitelist_file):
     assert first.status_code == 200
     assert second.status_code == 429
     assert second.json() == {"detail": "Too many requests. Please wait 1 second."}
+
+VIEW_URL = "/api/view-whitelist"
+
+
+def post_view(client, password_hash=VALID_PASSWORD_HASH):
+    utils.RateLimiter.last_time_requested.clear()
+    return client.post(VIEW_URL, json={"password_hash": password_hash})
+
+
+def test_view_whitelist_returns_full_list(client, whitelist_file):
+    entries = [
+        {"name": "Notch", "uuid": NOTCH_UUID, "extra": "ignored"},
+        {"name": "Steve", "uuid": "8667ba71-b85a-4004-af54-457a9734eed7"},
+    ]
+    whitelist_file(entries)
+    response = post_view(client)
+
+    assert response.status_code == 200
+    assert response.json() == {"whitelist": [
+        {"name": "Notch", "uuid": NOTCH_UUID},
+        {"name": "Steve", "uuid": "8667ba71-b85a-4004-af54-457a9734eed7"},
+    ]}
+
+
+def test_view_whitelist_empty_returns_empty_array(client, whitelist_file):
+    whitelist_file([])
+    response = post_view(client)
+
+    assert response.status_code == 200
+    assert response.json() == {"whitelist": []}
+
+
+def test_view_whitelist_invalid_password_returns_403_without_list(client, whitelist_file):
+    whitelist_file([{"name": "Notch", "uuid": NOTCH_UUID}])
+    response = post_view(client, password_hash=INVALID_PASSWORD_HASH)
+
+    assert response.status_code == 403
+    assert "whitelist" not in response.json()
+
+
+def test_view_whitelist_missing_password_hash_returns_422(client):
+    utils.RateLimiter.last_time_requested.clear()
+    response = client.post(VIEW_URL, json={})
+    assert response.status_code == 422
+    assert "whitelist" not in response.json()
+
+
+def test_view_whitelist_rate_limit_and_read_only_no_rcon(client, whitelist_file, read_whitelist):
+    whitelist_file([{"name": "Notch", "uuid": NOTCH_UUID}])
+    before = read_whitelist()
+    mtime = os.stat(WHITELIST_PATH).st_mtime_ns
+
+    utils.RateLimiter.last_time_requested.clear()
+    first = client.post(VIEW_URL, json={"password_hash": VALID_PASSWORD_HASH})
+    second = client.post(VIEW_URL, json={"password_hash": VALID_PASSWORD_HASH})
+
+    assert first.status_code == 200
+    assert second.status_code == 429
+    assert second.json() == {"detail": "Too many requests. Please wait 1 second."}
+    assert read_whitelist() == before
+    assert os.stat(WHITELIST_PATH).st_mtime_ns == mtime
+    assert MCRconStub.commands == []
+
+
+def test_view_whitelist_corrupted_file_returns_500_without_paths(client):
+    with open(WHITELIST_PATH, "w", encoding="utf-8") as file:
+        file.write("not a json")
+    response = post_view(client)
+
+    assert response.status_code == 500
+    assert response.json() == {"detail": "Whitelist file unavailable"}
+    assert WHITELIST_PATH not in response.text
+
+
+# --- T003 / T008: POST /api/remove-from-whitelist ---
+
+REMOVE_URL = "/api/remove-from-whitelist"
+
+
+def post_remove(client, username, password_hash=VALID_PASSWORD_HASH):
+    utils.RateLimiter.last_time_requested.clear()
+    return client.post(REMOVE_URL, json={"username": username, "password_hash": password_hash})
+
+
+def test_remove_happy_path_returns_200_and_reloads(client, whitelist_file, read_whitelist):
+    whitelist_file([
+        {"name": "Notch", "uuid": NOTCH_UUID},
+        {"name": "Steve", "uuid": "8667ba71-b85a-4004-af54-457a9734eed7"},
+    ])
+    response = post_remove(client, "notch")
+
+    assert response.status_code == 200
+    assert response.json() == {"detail": "Removed from whitelist"}
+    assert read_whitelist() == [{"name": "Steve", "uuid": "8667ba71-b85a-4004-af54-457a9734eed7"}]
+    assert MCRconStub.commands == ["whitelist reload"]
+
+
+def test_remove_missing_player_returns_404_without_write_or_rcon(client, whitelist_file, read_whitelist):
+    whitelist_file([{"name": "Steve", "uuid": "u2"}])
+    mtime = os.stat(WHITELIST_PATH).st_mtime_ns
+    response = post_remove(client, "Notch")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Player not found"}
+    assert read_whitelist() == [{"name": "Steve", "uuid": "u2"}]
+    assert os.stat(WHITELIST_PATH).st_mtime_ns == mtime
+    assert MCRconStub.commands == []
+
+
+def test_remove_invalid_username_returns_400(client, whitelist_file, read_whitelist):
+    whitelist_file([{"name": "Notch", "uuid": NOTCH_UUID}])
+    for bad in ["", "bad name", "a" * 17]:
+        response = post_remove(client, bad)
+        assert response.status_code == 400
+        assert response.json() == {"detail": "Invalid username"}
+    assert os.stat(WHITELIST_PATH).st_mtime_ns
+    assert MCRconStub.commands == []
+
+
+def test_remove_invalid_password_returns_403(client, whitelist_file, read_whitelist):
+    whitelist_file([{"name": "Notch", "uuid": NOTCH_UUID}])
+    response = post_remove(client, "Notch", password_hash=INVALID_PASSWORD_HASH)
+
+    assert response.status_code == 403
+    assert response.json() == {"detail": "Invalid password"}
+    assert read_whitelist() == [{"name": "Notch", "uuid": NOTCH_UUID}]
+    assert MCRconStub.commands == []
+
+
+def test_remove_rate_limit_returns_429(client, whitelist_file, read_whitelist):
+    whitelist_file([{"name": "Notch", "uuid": NOTCH_UUID}])
+    utils.RateLimiter.last_time_requested.clear()
+    first = client.post(REMOVE_URL, json={"username": "Notch", "password_hash": VALID_PASSWORD_HASH})
+    second = client.post(REMOVE_URL, json={"username": "Notch", "password_hash": VALID_PASSWORD_HASH})
+
+    assert first.status_code == 200
+    assert second.status_code == 429
+    assert second.json() == {"detail": "Too many requests. Please wait 1 second."}
+
+
+def test_remove_missing_file_returns_500_unavailable_without_paths(client):
+    response = post_remove(client, "Notch")
+
+    assert response.status_code == 500
+    assert response.json() == {"detail": "Whitelist file unavailable"}
+    assert WHITELIST_PATH not in response.text
+    assert MCRconStub.commands == []
+
+
+def test_remove_reload_failure_returns_500_and_file_updated(client, whitelist_file, read_whitelist):
+    whitelist_file([{"name": "Notch", "uuid": NOTCH_UUID}])
+    MCRconStub.fail = True
+    response = post_remove(client, "Notch")
+
+    assert response.status_code == 500
+    assert response.json() == {"detail": "Whitelist file updated, but server reload failed"}
+    assert read_whitelist() == []
+
+
+def test_remove_missing_fields_returns_422(client):
+    utils.RateLimiter.last_time_requested.clear()
+    assert client.post(REMOVE_URL, json={"password_hash": VALID_PASSWORD_HASH}).status_code == 422
+    utils.RateLimiter.last_time_requested.clear()
+    assert client.post(REMOVE_URL, json={"username": "Notch"}).status_code == 422

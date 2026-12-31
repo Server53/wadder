@@ -24,6 +24,10 @@ class ReloadError(Exception):
     """Отказ RCON; текст исходного исключения наружу не передаётся (research R2)."""
 
 
+class PlayerNotFound(Exception):
+    """Игрок с указанным ником отсутствует в whitelist; файл и RCON не трогаются."""
+
+
 def __offline_uuid(username: str) -> str:
     data = ("OfflinePlayer:" + username).encode("utf-8")
     md5 = bytearray(hashlib.md5(data).digest())
@@ -76,6 +80,10 @@ def __write(whitelist: list[dict]):
         raise WhitelistUnavailable()
 
 
+def read() -> list[dict]:
+    return [{'name': entry['name'], 'uuid': entry['uuid']} for entry in __read()]
+
+
 def exists() -> bool:
     return os.path.exists(WHITELIST_PATH)
 
@@ -118,3 +126,13 @@ def add(username: str):
         })
     __write(whitelist)
     return uuid_
+
+def remove(username: str):
+    __validate_username(username)
+    entries = __read()
+    lowered = username.lower()
+    remaining = [entry for entry in entries if entry['name'].lower() != lowered]
+    if len(remaining) == len(entries):
+        raise PlayerNotFound()
+    __write(remaining)
+    reload()

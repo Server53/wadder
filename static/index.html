@@ -127,9 +127,14 @@
       <input id="input-username" type="text" placeholder="username">
       <button id="button-add-to-w">Add to <span class="w">W</span> (& reload)</button>
       <button id="button-reload-w">Reload <span class="w">W</span></button>
+      <button id="button-view-w">Показать whitelist</button>
     </div>
     <div id="loading" class="hidden"></div>
     <div id="response" class="hidden"></div>
+    <div id="whitelist-view" class="hidden">
+      <div id="whitelist-status"></div>
+      <ul id="whitelist-list"></ul>
+    </div>
   </main>
   <footer>
     <a id="not-admin" href="https://www.youtube.com/watch?v=dQw4w9WgXcQ">Not an admin of Server53?</a>
@@ -170,6 +175,9 @@
         detail = "Invalid server response";
       }
       responseUpdateData(response.status, detail);
+      if (response.status === 200) {
+        await loadWhitelist(true);
+      }
     } catch (networkError) {
       responseUpdateData("Network error", "Request failed");
     } finally {
@@ -216,6 +224,123 @@
       buttonReloadW.disabled = false;
     }
   })
+
+  const buttonViewW = document.getElementById("button-view-w");
+  buttonViewW.addEventListener("click", async () => {
+    await loadWhitelist(false);
+  });
+
+  async function loadWhitelist(isAuto) {
+    const view = document.getElementById("whitelist-view");
+    const list = document.getElementById("whitelist-list");
+    const status = document.getElementById("whitelist-status");
+    showElement("whitelist-view");
+
+    try {
+      const response = await fetch("/api/view-whitelist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password_hash: hashPasswordMD5(inputPassword.value) })
+      });
+
+      if (response.status === 200) {
+        const payload = await response.json();
+        const entries = payload.whitelist || [];
+        list.textContent = "";
+        for (const entry of entries) {
+          const li = document.createElement("li");
+          const label = document.createElement("span");
+          label.textContent = `${entry.name} — ${entry.uuid}`;
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = "Удалить";
+          button.dataset.username = entry.name;
+          button.addEventListener("click", () => removeFromWhitelist(entry.name, li));
+          li.appendChild(label);
+          li.appendChild(document.createTextNode(" "));
+          li.appendChild(button);
+          list.appendChild(li);
+        }
+        status.textContent = entries.length === 0 ? "Список пуст" : "";
+      } else if (response.status === 429) {
+        status.textContent = isAuto
+          ? "Игрок добавлен. Лимит запросов: подождите 1 секунду и нажмите «Показать whitelist» вручную."
+          : "Слишком часто: подождите 1 секунду. Показанные данные могли измениться.";
+      } else {
+        list.textContent = "";
+        status.textContent = response.status === 403
+          ? "Ошибка авторизации: неверный пароль."
+          : "Не удалось загрузить whitelist. Попробуйте позже.";
+      }
+    } catch (networkError) {
+      list.textContent = "";
+      status.textContent = "Ошибка сети при загрузке whitelist.";
+    }
+  }
+
+  async function removeFromWhitelist(username, li) {
+    if (!confirm(`Удалить игрока ${username} из whitelist?`)) {
+      return;
+    }
+
+    const list = document.getElementById("whitelist-list");
+    const status = document.getElementById("whitelist-status");
+    const buttons = document.querySelectorAll("button");
+    buttons.forEach((button) => { button.disabled = true; });
+    hideElement("response");
+    showElement("loading");
+
+    const removeRow = () => {
+      li.remove();
+      if (list.children.length === 0) {
+        status.textContent = "Список пуст";
+      }
+    };
+
+    try {
+      const response = await fetch("/api/remove-from-whitelist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: username,
+          password_hash: hashPasswordMD5(inputPassword.value)
+        })
+      });
+
+      let detail = "";
+      try {
+        const payload = await response.json();
+        if (payload.detail) {
+          detail = payload.detail;
+        }
+      } catch (parseError) {
+        detail = "";
+      }
+
+      if (response.status === 200) {
+        removeRow();
+        responseUpdateData(200, "Игрок удалён из whitelist");
+      } else if (response.status === 404) {
+        removeRow();
+        responseUpdateData(404, "Игрок не найден или уже удалён");
+      } else if (response.status === 500 && detail === "Whitelist file updated, but server reload failed") {
+        removeRow();
+        responseUpdateData(500, "Запись удалена из файла whitelist, но перезагрузка сервера не удалась. Попробуйте перезагрузить whitelist вручную.");
+      } else if (response.status === 403) {
+        responseUpdateData(403, "Ошибка авторизации: неверный пароль.");
+      } else if (response.status === 429) {
+        responseUpdateData(429, "Слишком часто: подождите 1 секунду и повторите попытку.");
+      } else {
+        responseUpdateData(response.status, "Не удалось удалить игрока. Список не изменён, попробуйте позже.");
+      }
+    } catch (networkError) {
+      responseUpdateData("Network error", "Ошибка сети при удалении игрока. Список не изменён.");
+    } finally {
+      hideElement("loading");
+      showElement("response");
+      buttons.forEach((button) => { button.disabled = false; });
+    }
+  }
 
   const notAdmin = document.getElementById("not-admin");
   notAdmin.addEventListener("click", (event) => {
