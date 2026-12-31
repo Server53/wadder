@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -12,9 +12,66 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
 
+  <script>
+    function safeGet(key) {
+      try {
+        return window.localStorage.getItem(key);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function safeSet(key, value) {
+      try {
+        window.localStorage.setItem(key, value);
+      } catch (e) {
+        // Storage may be unavailable (private mode); session state still applies.
+      }
+    }
+
+    (function () {
+      var savedLang = safeGet("wadder.lang");
+      var browserLang = ((navigator.languages && navigator.languages[0]) || navigator.language || "").toLowerCase();
+      var lang = (savedLang === "ru" || savedLang === "en") ? savedLang : (browserLang.indexOf("ru") === 0 ? "ru" : "en");
+      var savedTheme = safeGet("wadder.theme");
+      var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      var theme = (savedTheme === "light" || savedTheme === "dark") ? savedTheme : (prefersDark ? "dark" : "light");
+      document.documentElement.lang = lang;
+      document.documentElement.dataset.theme = theme;
+    })();
+  </script>
+
   <style>
     * {
       box-sizing: border-box;
+    }
+
+    :root {
+      color-scheme: light;
+      --bg-color: #ffffff;
+      --text-color: #1a1a1a;
+      --input-bg: #ffffff;
+      --input-text: #1a1a1a;
+      --input-border: #b5b5b5;
+      --button-bg: #f2f2f2;
+      --button-text: #1a1a1a;
+      --button-border: #b5b5b5;
+      --link-color: #1d4ed8;
+      --table-border: #d0d0d0;
+    }
+
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg-color: #141619;
+      --text-color: #eceef1;
+      --input-bg: #1e2128;
+      --input-text: #eceef1;
+      --input-border: #4b5261;
+      --button-bg: #272b35;
+      --button-text: #eceef1;
+      --button-border: #4c5363;
+      --link-color: #8ab4ff;
+      --table-border: #363b46;
     }
 
     body, footer {
@@ -31,6 +88,8 @@
       display: flex;
       flex-direction: column;
       min-height: 100vh;
+      background-color: var(--bg-color);
+      color: var(--text-color);
     }
 
     h1, h2 {
@@ -62,6 +121,14 @@
       header {
         max-width: 100%;
       }
+      .preferences {
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .preferences button {
+        width: auto;
+        min-height: 44px;
+      }
       .form {
         width: 100%;
         max-width: 100%;
@@ -86,12 +153,31 @@
       justify-content: center;
       align-items: center;
       width: fit-content;
+      max-width: 100%;
+    }
+
+    .preferences {
+      display: flex;
+      flex-direction: row;
+      justify-content: center;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .preferences button {
+      width: auto;
+      min-width: 64px;
+      min-height: 36px;
+      padding: 4px 12px;
+      cursor: pointer;
     }
 
     header hr {
       margin-top: 0;
       height: 2px;
-      background-color: gray;
+      background-color: var(--input-border);
       border: none;
       border-radius: 1px;
     }
@@ -100,10 +186,10 @@
       display: flex;
       flex: 1;
       flex-direction: column;
-      justify-content: center;
+      justify-content: flex-start;
       align-items: center;
       gap: 32px;
-      padding-top: 20vh;
+      padding-top: 24px;
       padding-bottom: 32px;
     }
 
@@ -120,6 +206,10 @@
       font-weight: normal;
       font-style: normal;
       padding: 4px 8px 4px 8px;
+      background-color: var(--input-bg);
+      color: var(--input-text);
+      border: 1px solid var(--input-border);
+      border-radius: 3px;
     }
 
     button {
@@ -129,8 +219,18 @@
       font-style: normal;
       font-size: 1em;
       padding: 4px;
+      background-color: var(--button-bg);
+      color: var(--button-text);
+      border: 1px solid var(--button-border);
+      border-radius: 3px;
+      cursor: pointer;
     }
-    
+
+    button:disabled {
+      opacity: 0.65;
+      cursor: default;
+    }
+
     footer {
       display: flex;
       justify-content: center;
@@ -141,6 +241,7 @@
     }
 
     footer a {
+      color: var(--link-color);
       overflow-wrap: anywhere;
     }
 
@@ -158,6 +259,7 @@
       padding: 6px 10px;
       text-align: left;
       overflow-wrap: anywhere;
+      border-bottom: 1px solid var(--table-border);
     }
 
     td button {
@@ -183,16 +285,20 @@
 <body>
   <main>
     <header>
+      <div class="preferences">
+        <button id="lang-toggle" type="button">RU</button>
+        <button id="theme-toggle" type="button">Тёмная тема</button>
+      </div>
       <h1><span class="w">W</span>Adder</h1>
       <hr style="width: 100%;">
-      <h2>Whitelist Adder for Server53</h2>
+      <h2 data-i18n="subtitle">Whitelist для сервера Server53</h2>
     </header>
     <div class="form">
-      <input id="input-password" type="password" placeholder="password">
-      <input id="input-username" type="text" placeholder="username">
-      <button id="button-add-to-w">Add to <span class="w">W</span> (& reload)</button>
-      <button id="button-reload-w">Reload <span class="w">W</span></button>
-      <button id="button-view-w">Показать whitelist</button>
+      <input id="input-password" type="password" placeholder="пароль" data-i18n-placeholder="passwordPlaceholder">
+      <input id="input-username" type="text" placeholder="никнейм" data-i18n-placeholder="usernamePlaceholder">
+      <button id="button-add-to-w" type="button" data-i18n="addButton">Добавить в W (и перезагрузить)</button>
+      <button id="button-reload-w" type="button" data-i18n="reloadButton">Перезагрузить W</button>
+      <button id="button-view-w" type="button" data-i18n="viewButton">Показать whitelist</button>
     </div>
     <div id="loading" class="hidden"></div>
     <div id="response" class="hidden"></div>
@@ -201,7 +307,7 @@
       <div class="table-wrapper">
         <table>
           <thead>
-            <tr><th>Игрок</th><th>UUID</th><th>Действие</th></tr>
+            <tr><th data-i18n="colPlayer">Игрок</th><th data-i18n="colUuid">UUID</th><th data-i18n="colAction">Действие</th></tr>
           </thead>
           <tbody id="whitelist-list"></tbody>
         </table>
@@ -209,15 +315,229 @@
     </div>
   </main>
   <footer>
-    <a id="not-admin" href="https://www.youtube.com/watch?v=dQw4w9WgXcQ">Not an admin of Server53?</a>
+    <a id="not-admin" href="https://www.youtube.com/watch?v=dQw4w9WgXcQ" data-i18n="notAdminLink">Не админ Server53?</a>
   </footer>
 </body>
 
 <script defer>
+  const I18N = {
+    ru: {
+      subtitle: "Whitelist для сервера Server53",
+      passwordPlaceholder: "пароль",
+      usernamePlaceholder: "никнейм",
+      addButton: "Добавить в W (и перезагрузить)",
+      reloadButton: "Перезагрузить W",
+      viewButton: "Показать whitelist",
+      colPlayer: "Игрок",
+      colUuid: "UUID",
+      colAction: "Действие",
+      notAdminLink: "Не админ Server53?",
+      notAdminAlert: "👉 THEN GET THE FUCK OUT OF HERE 🗣️🔥",
+      langToggleLabel: "Переключить язык / Switch language",
+      themeToDark: "Тёмная тема",
+      themeToLight: "Светлая тема",
+      themeToggleAria: "Переключить цветовую тему",
+      copyUuid: "Скопировать UUID",
+      copied: "Скопировано",
+      remove: "Удалить",
+      emptyList: "Список пуст",
+      rateLimitAuto: "Игрок добавлен. Лимит запросов: подождите 1 секунду и нажмите «Показать whitelist» вручную.",
+      rateLimitManual: "Слишком часто: подождите 1 секунду. Показанные данные могли измениться.",
+      authError: "Ошибка авторизации: неверный пароль.",
+      loadError: "Не удалось загрузить whitelist. Попробуйте позже.",
+      loadNetworkError: "Ошибка сети при загрузке whitelist.",
+      copyFailed: "Не удалось скопировать UUID автоматически. Выделите и скопируйте вручную:",
+      confirmRemove: "Удалить игрока {username} из whitelist?",
+      removedOk: "Игрок удалён из whitelist",
+      notFoundRemove: "Игрок не найден или уже удалён",
+      partialRemoveFail: "Запись удалена из файла whitelist, но перезагрузка сервера не удалась. Попробуйте перезагрузить whitelist вручную.",
+      rateLimitRetry: "Слишком часто: подождите 1 секунду и повторите попытку.",
+      removeFailed: "Не удалось удалить игрока. Список не изменён, попробуйте позже.",
+      removeNetworkError: "Ошибка сети при удалении игрока. Список не изменён.",
+      srvTooMany: "Слишком много запросов. Подождите 1 секунду.",
+      srvInvalidPassword: "Неверный пароль",
+      srvInvalidUsername: "Неверный никнейм",
+      srvFileUnavailable: "Файл whitelist недоступен",
+      srvPartialReloadFail: "Файл whitelist обновлён, но перезагрузка сервера не удалась",
+      srvReloaded: "Whitelist перезагружен",
+      srvPlayerNotFound: "Игрок не найден",
+      srvRemoved: "Удалён из whitelist",
+      srvAddedUuid: "Добавлен с UUID: \"{uuid}\"",
+      clientInvalidResponse: "Некорректный ответ сервера",
+      clientRequestFailed: "Запрос не выполнен"
+    },
+    en: {
+      subtitle: "Whitelist Adder for Server53",
+      passwordPlaceholder: "password",
+      usernamePlaceholder: "username",
+      addButton: "Add to W (& reload)",
+      reloadButton: "Reload W",
+      viewButton: "Show whitelist",
+      colPlayer: "Player",
+      colUuid: "UUID",
+      colAction: "Action",
+      notAdminLink: "Not an admin of Server53?",
+      notAdminAlert: "👉 THEN GET THE FUCK OUT OF HERE 🗣️🔥",
+      langToggleLabel: "Switch language / Переключить язык",
+      themeToDark: "Dark theme",
+      themeToLight: "Light theme",
+      themeToggleAria: "Toggle color theme",
+      copyUuid: "Copy UUID",
+      copied: "Copied",
+      remove: "Remove",
+      emptyList: "List is empty",
+      rateLimitAuto: "Player added. Rate limit: wait 1 second and click \"Show whitelist\" manually.",
+      rateLimitManual: "Too many requests: wait 1 second. Displayed data may be outdated.",
+      authError: "Authentication error: invalid password.",
+      loadError: "Failed to load whitelist. Try again later.",
+      loadNetworkError: "Network error while loading whitelist.",
+      copyFailed: "Could not copy UUID automatically. Select and copy it manually:",
+      confirmRemove: "Remove player {username} from whitelist?",
+      removedOk: "Removed from whitelist",
+      notFoundRemove: "Player not found or already removed",
+      partialRemoveFail: "Entry removed from whitelist file, but server reload failed. Try reloading the whitelist manually.",
+      rateLimitRetry: "Too many requests: wait 1 second and try again.",
+      removeFailed: "Failed to remove player. List unchanged, try again later.",
+      removeNetworkError: "Network error while removing player. List unchanged.",
+      srvTooMany: "Too many requests. Please wait 1 second.",
+      srvInvalidPassword: "Invalid password",
+      srvInvalidUsername: "Invalid username",
+      srvFileUnavailable: "Whitelist file unavailable",
+      srvPartialReloadFail: "Whitelist file updated, but server reload failed",
+      srvReloaded: "Whitelist reloaded",
+      srvPlayerNotFound: "Player not found",
+      srvRemoved: "Removed from whitelist",
+      srvAddedUuid: "Added with UUID: \"{uuid}\"",
+      clientInvalidResponse: "Invalid server response",
+      clientRequestFailed: "Request failed"
+    }
+  };
+
+  const SERVER_DETAIL_KEYS = {
+    "Too many requests. Please wait 1 second.": "srvTooMany",
+    "Invalid password": "srvInvalidPassword",
+    "Invalid username": "srvInvalidUsername",
+    "Whitelist file unavailable": "srvFileUnavailable",
+    "Whitelist file updated, but server reload failed": "srvPartialReloadFail",
+    "Whitelist reloaded": "srvReloaded",
+    "Player not found": "srvPlayerNotFound",
+    "Removed from whitelist": "srvRemoved",
+    "Invalid server response": "clientInvalidResponse",
+    "Request failed": "clientRequestFailed"
+  };
+
+  let currentLang = document.documentElement.lang === "en" ? "en" : "ru";
+  let currentTheme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+  let lastWhitelistStatus = null;
+  let lastResponse = null;
+
   const buttonAddToW = document.getElementById("button-add-to-w");
   const buttonReloadW = document.getElementById("button-reload-w");
+  const buttonViewW = document.getElementById("button-view-w");
+  const langToggle = document.getElementById("lang-toggle");
+  const themeToggle = document.getElementById("theme-toggle");
   const inputPassword = document.getElementById("input-password");
   const inputUsername = document.getElementById("input-username");
+
+  function t(key, params, lang) {
+    const l = lang || currentLang;
+    const dict = I18N[l] || I18N.en;
+    let text = Object.prototype.hasOwnProperty.call(dict, key) ? dict[key] : (I18N.en[key] || key);
+    if (params) {
+      for (const name of Object.keys(params)) {
+        text = text.split("{" + name + "}").join(String(params[name]));
+      }
+    }
+    return text;
+  }
+
+  function translateServerDetail(rawDetail, lang) {
+    if (Object.prototype.hasOwnProperty.call(SERVER_DETAIL_KEYS, rawDetail)) {
+      return t(SERVER_DETAIL_KEYS[rawDetail], null, lang);
+    }
+    const match = /^Added with UUID: "([^"]+)"$/.exec(rawDetail || "");
+    if (match) {
+      return t("srvAddedUuid", { uuid: match[1] }, lang);
+    }
+    return rawDetail;
+  }
+
+  function setWhitelistStatus(key, params) {
+    lastWhitelistStatus = key ? { key: key, params: params || null } : null;
+    document.getElementById("whitelist-status").textContent = key ? t(key, params || null) : "";
+  }
+
+  function renderResponse() {
+    if (!lastResponse) {
+      return;
+    }
+    const detailText = lastResponse.key
+      ? t(lastResponse.key, lastResponse.params)
+      : translateServerDetail(lastResponse.rawDetail, currentLang);
+    document.getElementById("response").textContent = `${lastResponse.status}: ${detailText}`;
+  }
+
+  function responseUpdateData(status, rawDetail, key, params) {
+    lastResponse = {
+      status: status,
+      rawDetail: rawDetail,
+      key: key || null,
+      params: params || null
+    };
+    renderResponse();
+  }
+
+  function updateThemeToggleLabel() {
+    themeToggle.textContent = currentTheme === "light" ? t("themeToDark") : t("themeToLight");
+    themeToggle.title = t("themeToggleAria");
+    themeToggle.setAttribute("aria-label", t("themeToggleAria"));
+  }
+
+  function applyTheme(theme) {
+    currentTheme = theme === "dark" ? "dark" : "light";
+    document.documentElement.dataset.theme = currentTheme;
+    updateThemeToggleLabel();
+  }
+
+  function applyLanguage(lang) {
+    currentLang = lang === "ru" ? "ru" : "en";
+    document.documentElement.lang = currentLang;
+
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+      el.textContent = t(el.dataset.i18n);
+    });
+    document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+      el.setAttribute("placeholder", t(el.dataset.i18nPlaceholder));
+    });
+    document.querySelectorAll('button[data-i18n-role="copyUuid"]').forEach((btn) => {
+      btn.textContent = t("copyUuid");
+    });
+    document.querySelectorAll('button[data-i18n-role="remove"]').forEach((btn) => {
+      btn.textContent = t("remove");
+    });
+
+    langToggle.textContent = currentLang === "ru" ? "RU" : "EN";
+    langToggle.title = t("langToggleLabel");
+    langToggle.setAttribute("aria-label", t("langToggleLabel"));
+    updateThemeToggleLabel();
+
+    if (lastWhitelistStatus) {
+      document.getElementById("whitelist-status").textContent = t(lastWhitelistStatus.key, lastWhitelistStatus.params);
+    }
+    renderResponse();
+  }
+
+  langToggle.addEventListener("click", () => {
+    const next = currentLang === "ru" ? "en" : "ru";
+    safeSet("wadder.lang", next);
+    applyLanguage(next);
+  });
+
+  themeToggle.addEventListener("click", () => {
+    const next = currentTheme === "light" ? "dark" : "light";
+    safeSet("wadder.theme", next);
+    applyTheme(next);
+  });
 
   buttonAddToW.addEventListener("click", async (event) => {
     hideElement("response");
@@ -295,9 +615,8 @@
       buttonAddToW.disabled = false;
       buttonReloadW.disabled = false;
     }
-  })
+  });
 
-  const buttonViewW = document.getElementById("button-view-w");
   buttonViewW.addEventListener("click", async () => {
     await loadWhitelist(false);
   });
@@ -305,7 +624,6 @@
   async function loadWhitelist(isAuto) {
     const view = document.getElementById("whitelist-view");
     const list = document.getElementById("whitelist-list");
-    const status = document.getElementById("whitelist-status");
     showElement("whitelist-view");
 
     try {
@@ -326,13 +644,15 @@
           const uuidTd = document.createElement("td");
           const copyButton = document.createElement("button");
           copyButton.type = "button";
-          copyButton.textContent = "Скопировать UUID";
+          copyButton.dataset.i18nRole = "copyUuid";
+          copyButton.textContent = t("copyUuid");
           copyButton.addEventListener("click", () => copyUuid(entry, copyButton, uuidTd));
           uuidTd.appendChild(copyButton);
           const actionTd = document.createElement("td");
           const button = document.createElement("button");
           button.type = "button";
-          button.textContent = "Удалить";
+          button.dataset.i18nRole = "remove";
+          button.textContent = t("remove");
           button.dataset.username = entry.name;
           button.addEventListener("click", () => removeFromWhitelist(entry.name, tr));
           actionTd.appendChild(button);
@@ -341,20 +661,16 @@
           tr.appendChild(actionTd);
           list.appendChild(tr);
         }
-        status.textContent = entries.length === 0 ? "Список пуст" : "";
+        setWhitelistStatus(entries.length === 0 ? "emptyList" : null);
       } else if (response.status === 429) {
-        status.textContent = isAuto
-          ? "Игрок добавлен. Лимит запросов: подождите 1 секунду и нажмите «Показать whitelist» вручную."
-          : "Слишком часто: подождите 1 секунду. Показанные данные могли измениться.";
+        setWhitelistStatus(isAuto ? "rateLimitAuto" : "rateLimitManual");
       } else {
         list.textContent = "";
-        status.textContent = response.status === 403
-          ? "Ошибка авторизации: неверный пароль."
-          : "Не удалось загрузить whitelist. Попробуйте позже.";
+        setWhitelistStatus(response.status === 403 ? "authError" : "loadError");
       }
     } catch (networkError) {
       list.textContent = "";
-      status.textContent = "Ошибка сети при загрузке whitelist.";
+      setWhitelistStatus("loadNetworkError");
     }
   }
 
@@ -369,17 +685,17 @@
       await navigator.clipboard.writeText(entry.uuid);
       clearFallback();
       clearTimeout(button.copyResetTimer);
-      button.textContent = "Скопировано";
+      button.textContent = t("copied");
       button.copyResetTimer = setTimeout(() => {
-        button.textContent = "Скопировать UUID";
+        button.textContent = t("copyUuid");
       }, 1800);
     } catch (copyError) {
       clearTimeout(button.copyResetTimer);
-      button.textContent = "Скопировать UUID";
+      button.textContent = t("copyUuid");
       clearFallback();
       const message = document.createElement("span");
       message.className = "copy-error";
-      message.textContent = "Не удалось скопировать UUID автоматически. Выделите и скопируйте вручную:";
+      message.textContent = t("copyFailed");
       const fallback = document.createElement("input");
       fallback.type = "text";
       fallback.className = "copy-fallback";
@@ -394,12 +710,11 @@
   }
 
   async function removeFromWhitelist(username, tr) {
-    if (!confirm(`Удалить игрока ${username} из whitelist?`)) {
+    if (!confirm(t("confirmRemove", { username: username }))) {
       return;
     }
 
     const list = document.getElementById("whitelist-list");
-    const status = document.getElementById("whitelist-status");
     const buttons = document.querySelectorAll("button");
     buttons.forEach((button) => { button.disabled = true; });
     hideElement("response");
@@ -408,7 +723,7 @@
     const removeRow = () => {
       tr.remove();
       if (list.children.length === 0) {
-        status.textContent = "Список пуст";
+        setWhitelistStatus("emptyList");
       }
     };
 
@@ -434,22 +749,22 @@
 
       if (response.status === 200) {
         removeRow();
-        responseUpdateData(200, "Игрок удалён из whitelist");
+        responseUpdateData(200, "", "removedOk");
       } else if (response.status === 404) {
         removeRow();
-        responseUpdateData(404, "Игрок не найден или уже удалён");
+        responseUpdateData(404, detail || "", "notFoundRemove");
       } else if (response.status === 500 && detail === "Whitelist file updated, but server reload failed") {
         removeRow();
-        responseUpdateData(500, "Запись удалена из файла whitelist, но перезагрузка сервера не удалась. Попробуйте перезагрузить whitelist вручную.");
+        responseUpdateData(500, detail, "partialRemoveFail");
       } else if (response.status === 403) {
-        responseUpdateData(403, "Ошибка авторизации: неверный пароль.");
+        responseUpdateData(403, detail, "authError");
       } else if (response.status === 429) {
-        responseUpdateData(429, "Слишком часто: подождите 1 секунду и повторите попытку.");
+        responseUpdateData(429, detail, "rateLimitRetry");
       } else {
-        responseUpdateData(response.status, "Не удалось удалить игрока. Список не изменён, попробуйте позже.");
+        responseUpdateData(response.status, detail, "removeFailed");
       }
     } catch (networkError) {
-      responseUpdateData("Network error", "Ошибка сети при удалении игрока. Список не изменён.");
+      responseUpdateData("Network error", "", "removeNetworkError");
     } finally {
       hideElement("loading");
       showElement("response");
@@ -459,7 +774,7 @@
 
   const notAdmin = document.getElementById("not-admin");
   notAdmin.addEventListener("click", (event) => {
-    alert("👉 THEN GET THE FUCK OUT OF HERE 🗣️🔥");
+    alert(t("notAdminAlert"));
   });
 
   function showElement(elementId) {
@@ -475,25 +790,22 @@
       element.classList.add("hidden");
     }
   }
-  
-  function responseUpdateData(status, detail) {
-    const responseElement = document.getElementById("response");
-    responseElement.textContent = `${status}: ${detail}`
-  }
 
   function hashPasswordMD5(password) {
     return CryptoJS.MD5(password).toString();
   }
 
-  setInterval(()=>{
+  applyLanguage(currentLang);
+  applyTheme(currentTheme);
+
+  setInterval(() => {
     const loadingElement = document.getElementById("loading");
     if (loadingElement.textContent.length < 3) {
       loadingElement.textContent += ".";
     } else {
       loadingElement.textContent = "";
     }
-  }, 200)
-
+  }, 200);
 </script>
 
 </html>
